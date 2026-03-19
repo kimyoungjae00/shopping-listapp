@@ -142,40 +142,60 @@
   </div>
 
   <script>
+    const SUPABASE_URL = 'https://mdysgoaaxvsxgwkmosnc.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1keXNnb2FheHZzeGd3a21vc25jIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM4NzA2MTcsImV4cCI6MjA4OTQ0NjYxN30.6F4jGCVcJzZWoUOck0rEk1HU6LWSE6FKjT5KIHq4qoo';
+    const API = `${SUPABASE_URL}/rest/v1/shopping_items`;
+    const headers = {
+      'apikey': SUPABASE_KEY,
+      'Authorization': `Bearer ${SUPABASE_KEY}`,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=representation'
+    };
+
     const listEl = document.getElementById('list');
     const inputEl = document.getElementById('itemInput');
     const statusEl = document.getElementById('status');
 
-    let items = JSON.parse(localStorage.getItem('shoppingList') || '[]');
+    let items = [];
 
     inputEl.addEventListener('keydown', e => {
       if (e.key === 'Enter') addItem();
     });
 
-    function save() {
-      localStorage.setItem('shoppingList', JSON.stringify(items));
+    async function fetchItems() {
+      const res = await fetch(`${API}?order=created_at.asc`, { headers });
+      items = await res.json();
+      render();
     }
 
-    function addItem() {
+    async function addItem() {
       const name = inputEl.value.trim();
       if (!name) return;
-      items.push({ name, checked: false });
-      save();
-      render();
       inputEl.value = '';
       inputEl.focus();
+      await fetch(API, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name, checked: false })
+      });
+      await fetchItems();
     }
 
-    function toggleItem(i) {
-      items[i].checked = !items[i].checked;
-      save();
-      render();
+    async function toggleItem(id, currentChecked) {
+      await fetch(`${API}?id=eq.${id}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ checked: !currentChecked })
+      });
+      await fetchItems();
     }
 
-    function deleteItem(i) {
-      items.splice(i, 1);
-      save();
-      render();
+    async function deleteItem(id) {
+      await fetch(`${API}?id=eq.${id}`, {
+        method: 'DELETE',
+        headers
+      });
+      await fetchItems();
     }
 
     function render() {
@@ -185,11 +205,11 @@
         return;
       }
       const checkedCount = items.filter(x => x.checked).length;
-      listEl.innerHTML = items.map((item, i) => `
+      listEl.innerHTML = items.map(item => `
         <li class="${item.checked ? 'checked' : ''}">
-          <button class="check-btn" onclick="toggleItem(${i})" title="체크"></button>
+          <button class="check-btn" onclick="toggleItem(${item.id}, ${item.checked})" title="체크"></button>
           <span class="item-name">${escapeHtml(item.name)}</span>
-          <button class="delete-btn" onclick="deleteItem(${i})" title="삭제">✕</button>
+          <button class="delete-btn" onclick="deleteItem(${item.id})" title="삭제">✕</button>
         </li>
       `).join('');
       statusEl.innerHTML = `<p class="count">${checkedCount}/${items.length} 완료</p>`;
@@ -201,7 +221,7 @@
       return d.innerHTML;
     }
 
-    render();
+    fetchItems();
   </script>
 </body>
 </html>
